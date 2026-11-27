@@ -1,57 +1,160 @@
 name: Release
 
-# Builds the package for a version tag (v0.1.0, ...) and publishes it to PyPI
-# with Trusted Publishing (OIDC: no PyPI token is stored anywhere).
-
+# Releasing = bump "version" in pyproject.toml (and CHANGELOG.md), merge to
+# main. This publishes that version to PyPI with Trusted Publishing (OIDC: no
+# PyPI token exists anywhere) if it isn't there yet, then creates the
+# v<version> tag and GitHub Release from CHANGELOG.md. An a/b/rc/dev version
+# is a GitHub prerelease. Publishing runs in the "pypi" environment, which
+# only main may deploy to, and PyPI trusts exactly this repository, this
+# workflow file (release.yml: keep the name) and that environment.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: [pyproject.toml]
+  workflow_dispatch:
+    inputs:
+      target_sha:
+        description: >-
+          Only for a version already on PyPI without a GitHub Release: the full
+          commit SHA (on main) it was published from. Leave empty otherwise.
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
+# Two publishes never race; a queued run waits for the running one.
+concurrency:
+  group: pypi-publish
+  cancel-in-progress: false
+
 jobs:
-  build:
-    name: Build
+  check:
+    name: Check PyPI
+    # Releases come from main only (a dispatch on another branch is skipped;
+    # the script refuses one too).
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      name: ${{ steps.check.outputs.name }}
+      version: ${{ steps.check.outputs.version }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
+      publish: ${{ steps.check.outputs.publish }}
+      release: ${{ steps.check.outputs.release }}
+      target: ${{ steps.check.outputs.target }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # to check that target_sha is a commit on main
+          persist-credentials: false
+      - name: Is this version already on PyPI?
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ inputs.target_sha }}
+        run: ./scripts/release-check.sh
+
+  build:
+    name: Test and build
+    needs: check
+    if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: "3.13"
-      - name: Check the tag matches the package version
+          enable-cache: false # a release never builds from a restored cache
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest
+      - run: uv build
+      - name: The build is the version that was checked
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
-          version="$(uv run --no-project python -c 'import tomllib;print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')"
-          test "v${version}" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != v${version}"; exit 1; }
-      - name: Test
-        run: |
-          uv sync --locked
-          uv run ruff check .
-          uv run mypy
-          uv run pytest
-      - name: Build sdist and wheel
-        run: uv build
-      - uses: actions/upload-artifact@v4
+          ls -l dist
+          test -f "dist/sendurl-${VERSION}-py3-none-any.whl"
+          test -f "dist/sendurl-${VERSION}.tar.gz"
+          test "$(find dist -type f | wc -l)" -eq 2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
+          if-no-files-found: error
+          retention-days: 7
 
   publish:
     name: Publish to PyPI
-    # Switched off until the PyPI project "sendurl" and its trusted publisher
-    # (this repository, workflow release.yml, environment "pypi") exist.
-    # Remove this line to turn publishing on.
-    if: false
-    needs: build
+    needs: [check, build]
+    if: needs.check.outputs.publish == 'true'
     runs-on: ubuntu-latest
+    # PyPI's trusted publisher names this environment; its branch policy allows main only.
     environment:
       name: pypi
       url: https://pypi.org/p/sendurl
     permissions:
-      id-token: write
+      id-token: write # Trusted Publishing (and the package's attestations)
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  release:
+    name: Tag and GitHub Release
+    needs: [check, build, publish]
+    # After a successful publish (on this run's commit), or, when this run
+    # publishes nothing, for a version already on PyPI whose release is
+    # missing (on the commit given as target_sha). Never after a failed or
+    # skipped build or publish of a version this run meant to publish.
+    if: >-
+      always() &&
+      needs.check.result == 'success' &&
+      needs.check.outputs.release == 'true' &&
+      ((needs.check.outputs.publish == 'true' && needs.publish.result == 'success') ||
+       (needs.check.outputs.publish == 'false' && needs.publish.result == 'skipped'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false # gh uses the API with GH_TOKEN; nothing is pushed
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: ./scripts/changelog-section.sh "$VERSION" > "$RUNNER_TEMP/notes.md"
+      - name: Create the tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.check.outputs.version }}
+          TARGET: ${{ needs.check.outputs.target }}
+          PRERELEASE: ${{ needs.check.outputs.prerelease }}
+        run: |
+          if ! [[ "$TARGET" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::No valid target commit for v$VERSION."
+            exit 1
+          fi
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "::notice::Release v$VERSION already exists."
+            exit 0
+          fi
+          flags=()
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+          gh release create "v$VERSION" \
+            --target "$TARGET" \
+            --title "v$VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            "${flags[@]}"

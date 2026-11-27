@@ -6,12 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Changed
-
-- README: an intro to SendURL, how to get an API key, links to the feature pages, pricing and docs,
-  and a Links section. Package metadata lists the API, pricing, repository, issues and changelog URLs.
-
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-11-27
 
 ### Added
 
@@ -20,3 +15,5 @@ All notable changes to this project are documented here. The format follows
   clicks, CSV export), analytics (overview, breakdown, clicks), folders, tags and domains.
 - Auto-pagination iterators and single-page methods, typed responses (`TypedDict`), one
   exception per error kind, and retries with backoff for GET requests only.
+- README: an intro to SendURL, how to get an API key, links to the feature pages, pricing and docs,
+  and a Links section. Package metadata lists the API, pricing, repository, issues and changelog URLs.

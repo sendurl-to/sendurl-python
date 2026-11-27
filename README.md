@@ -413,6 +413,32 @@ SENDURL_BASE_URL=http://localhost:1911/api/v1 SENDURL_API_KEY=snu_... uv run pyt
 They create one link and delete it at the end (on the Free plan, where deleting isn't
 allowed, they disable it instead).
 
+## Releasing
+
+For maintainers. Releases are published from GitHub, never from a laptop:
+
+1. Bump `version` in `pyproject.toml` (a [PEP 440](https://peps.python.org/pep-0440/) version
+   such as `0.2.0` or `0.2.0rc1`) and add its section to `CHANGELOG.md`
+   (`## [x.y.z] - YYYY-MM-DD`).
+2. Merge to `main`.
+3. The Release workflow (`.github/workflows/release.yml`) runs on any `pyproject.toml` change on
+   `main`. If that exact version isn't on PyPI yet, it runs ruff, mypy and the tests, builds the
+   sdist and wheel, publishes them to PyPI with
+   [Trusted Publishing](https://docs.pypi.org/trusted-publishers/) (no PyPI token exists), and
+   creates the `vx.y.z` tag on that commit with a GitHub Release whose notes are the version's
+   CHANGELOG section. An `a`, `b`, `rc` or `dev` version is marked as a prerelease on GitHub
+   (pip installs it only when asked for it explicitly). A version already on PyPI is not
+   published again, so other `pyproject.toml` edits publish nothing.
+
+It can also be started by hand (Actions → Release → Run workflow, on `main`). PyPI records no
+commit for a release, so when a version is already on PyPI but has no GitHub Release yet (a
+failed run), the run creates it only when you give `target_sha`: the full SHA of the commit on
+`main` it was published from. Without it, the run only warns.
+
+Releases run from `main` only. PyPI trusts exactly this repository, the workflow file
+`release.yml` and the GitHub environment `pypi`, whose deployment branch policy allows only
+`main`. Renaming the workflow file breaks publishing until the trusted publisher is updated.
+
 ## Links
 
 - [SendURL website](https://sendurl.to): the URL shortener this SDK talks to
