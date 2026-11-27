@@ -435,6 +435,12 @@ commit for a release, so when a version is already on PyPI but has no GitHub Rel
 failed run), the run creates it only when you give `target_sha`: the full SHA of the commit on
 `main` it was published from. Without it, the run only warns.
 
+**The very first release (0.1.0)** needs two one-time steps: register a *pending* trusted
+publisher on PyPI (owner `sendurl-to`, repository `sendurl-python`, workflow `release.yml`,
+environment `pypi`), then run the workflow once by hand (Actions → Release → Run workflow, on
+`main`). The commit that added the workflow doesn't change `pyproject.toml`, so pushing it starts
+no run.
+
 Releases run from `main` only. PyPI trusts exactly this repository, the workflow file
 `release.yml` and the GitHub environment `pypi`, whose deployment branch policy allows only
 `main`. Renaming the workflow file breaks publishing until the trusted publisher is updated.
