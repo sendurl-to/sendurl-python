@@ -1,6 +1,7 @@
 # SendURL Python SDK
 
-The official Python client for the [SendURL](https://sendurl.to) REST API: create short links
+[SendURL](https://sendurl.to) is a URL shortener with click analytics, QR codes and custom domains. This is the
+official Python client for its [REST API](https://sendurl.to/features/api) ([API reference](https://sendurl.to/docs)): create short links
 and QR codes, organize them in folders and tags, and read click analytics.
 
 - Sync (`SendURL`) and async (`AsyncSendURL`) clients with the same methods
@@ -18,7 +19,7 @@ pip install sendurl
 
 ## Quick start
 
-Create an API key in the SendURL console (**API keys**), then:
+[Create a free SendURL account](https://console.sendurl.to/signup), then create an API key on the console's [API keys page](https://console.sendurl.to/api-keys), then:
 
 ```python
 from sendurl import SendURL
@@ -89,6 +90,8 @@ me["folder"]  # the folder a folder-level key is limited to, else None
 ```
 
 ### Links
+
+A link can also send phones to [mobile app targets](https://sendurl.to/features/mobile-targets), [expire](https://sendurl.to/features/link-expiration) or ask for a [password](https://sendurl.to/features/password-protected-links), carry a [styled QR code](https://sendurl.to/features/qr-codes) and a [custom link preview](https://sendurl.to/features/link-previews), and split its visitors in an [A/B test](https://sendurl.to/features/ab-testing).
 
 ```python
 from datetime import datetime, timezone
@@ -177,7 +180,7 @@ click = client.links.clicks.get(link_id, click_id)
 A click never includes the visitor's IP address. On the Free plan `city` is `None` and
 `cityLocked` is `True`.
 
-**CSV export** of every link matching the filters, streamed:
+**[CSV export](https://sendurl.to/features/export)** of every link matching the filters, streamed:
 
 ```python
 with client.links.export(status="active") as csv:  # GET /links/export.csv
@@ -192,7 +195,7 @@ On the async client, `csv = await client.links.export()`, then `async with csv:`
 
 ### Analytics
 
-Dates are `datetime.date` objects or `"YYYY-MM-DD"` strings, inclusive, in `tz` (an IANA
+[Analytics](https://sendurl.to/features/link-analytics) dates are `datetime.date` objects or `"YYYY-MM-DD"` strings, inclusive, in `tz` (an IANA
 name such as `"Europe/Paris"`, default UTC). The range must lie within your plan's analytics
 history (otherwise you get `BadRequestError` with code `range_outside_history`). Pass
 `folder_id` or `link_id` to narrow the scope; without either an org key reads the whole
@@ -223,6 +226,8 @@ for click in client.analytics.clicks(from_="2026-11-01", to="2026-11-07", link_i
 page = client.analytics.clicks_page(from_="2026-11-01", to="2026-11-07")  # pagination.total on page 1
 ```
 
+The `utm` breakdown reads the [UTM parameters](https://sendurl.to/features/utm) in each link's destination URL; the free [UTM builder](https://sendurl.to/tools/utm-builder) writes them for you.
+
 `from_` has a trailing underscore because `from` is a Python keyword. Send analytics requests
 one at a time: when analytics are busy the API answers 503 `analytics_unavailable`, which the
 client retries for you after `Retry-After` seconds.
@@ -246,9 +251,11 @@ for tag in client.tags.list():
 page = client.tags.list_page()  # adds usage: {"tagsUsed", "tagsLimit"}
 ```
 
-Tags are created and edited in the console; use their ids in `tag_ids`.
+[Tags](https://sendurl.to/features/folders-and-tags) are created and edited in the console; use their ids in `tag_ids`.
 
 ### Domains
+
+Read only for API keys: [custom domains](https://sendurl.to/features/custom-domains) are added in the console.
 
 ```python
 for domain in client.domains.list():
@@ -288,7 +295,7 @@ Every API error raises a subclass of `sendurl.SendURLError`:
 |---|---|
 | `BadRequestError` | 400: `validation_error` (see `issues`), `range_outside_history`, ... |
 | `AuthenticationError` | 401: missing, invalid, revoked or expired API key |
-| `PermissionDeniedError` | 403: `insufficient_scope`, `plan_upgrade_required`, `link_limit_reached`, ... |
+| `PermissionDeniedError` | 403: `insufficient_scope`, `plan_upgrade_required` (a [paid plan](https://sendurl.to/pricing) feature), `link_limit_reached`, ... |
 | `NotFoundError` | 404: `link_not_found`, `click_not_found`, `domain_not_found`, ... |
 | `ConflictError` | 409: `slug_taken`, `project_name_taken`, `domain_not_active` |
 | `UnprocessableEntityError` | 422: `unsafe_destination`, `too_many_urls` |
@@ -405,6 +412,16 @@ SENDURL_BASE_URL=http://localhost:1911/api/v1 SENDURL_API_KEY=snu_... uv run pyt
 
 They create one link and delete it at the end (on the Free plan, where deleting isn't
 allowed, they disable it instead).
+
+## Links
+
+- [SendURL website](https://sendurl.to): the URL shortener this SDK talks to
+- [API reference](https://sendurl.to/docs): every endpoint, field and error code
+- [Plans and pricing](https://sendurl.to/pricing): limits and the features each plan includes
+- [Free URL shortener](https://sendurl.to/free-url-shortener): shorten a link without an account
+- [Free link tools](https://sendurl.to/tools): a [UTM builder](https://sendurl.to/tools/utm-builder), a [QR code generator](https://sendurl.to/tools/qr-code-generator) and more
+- [Guides](https://sendurl.to/guides) and the [SendURL blog](https://sendurl.to/blog)
+- [SendURL console](https://console.sendurl.to): your links, analytics and API keys
 
 ## License
 

@@ -33,6 +33,11 @@ dependencies = ["httpx>=0.24,<1"]
 [project.urls]
 Homepage = "https://sendurl.to"
 Documentation = "https://sendurl.to/docs"
+API = "https://sendurl.to/features/api"
+Pricing = "https://sendurl.to/pricing"
+Repository = "https://github.com/sendurl-to/sendurl-python"
+Issues = "https://github.com/sendurl-to/sendurl-python/issues"
+Changelog = "https://github.com/sendurl-to/sendurl-python/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [
