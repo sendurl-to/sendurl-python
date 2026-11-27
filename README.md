@@ -417,9 +417,11 @@ allowed, they disable it instead).
 
 For maintainers. Releases are published from GitHub, never from a laptop:
 
-1. Bump `version` in `pyproject.toml` (a [PEP 440](https://peps.python.org/pep-0440/) version
-   such as `0.2.0` or `0.2.0rc1`) and add its section to `CHANGELOG.md`
-   (`## [x.y.z] - YYYY-MM-DD`).
+1. Bump the version in **both** `pyproject.toml` (`version`) and `src/sendurl/_version.py`
+   (`__version__`, which the `User-Agent` carries) to the same
+   [PEP 440](https://peps.python.org/pep-0440/) version, such as `0.2.0` or `0.2.0rc1`, and add
+   its section to `CHANGELOG.md` (`## [x.y.z] - YYYY-MM-DD`). A unit test and the release build
+   both fail when the two differ, so a mismatched version is never published.
 2. Merge to `main`.
 3. The Release workflow (`.github/workflows/release.yml`) runs on any `pyproject.toml` change on
    `main`. If that exact version isn't on PyPI yet, it runs ruff, mypy and the tests, builds the
@@ -436,8 +438,8 @@ failed run), the run creates it only when you give `target_sha`: the full SHA of
 `main` it was published from. Without it, the run only warns.
 
 **The very first release (0.1.0)** needs two one-time steps: register a *pending* trusted
-publisher on PyPI (owner `sendurl-to`, repository `sendurl-python`, workflow `release.yml`,
-environment `pypi`), then run the workflow once by hand (Actions → Release → Run workflow, on
+publisher on PyPI (PyPI project name `sendurl`, owner `sendurl-to`, repository `sendurl-python`,
+workflow `release.yml`, environment `pypi`), then run the workflow once by hand (Actions → Release → Run workflow, on
 `main`). The commit that added the workflow doesn't change `pyproject.toml`, so pushing it starts
 no run.
 

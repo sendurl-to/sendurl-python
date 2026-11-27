@@ -78,6 +78,15 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: uv run pytest
+      - name: sendurl.__version__ (and the User-Agent) is the version being released
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          actual="$(uv run --no-sync python -c 'import sendurl; print(sendurl.__version__)')"
+          if [ "$actual" != "$VERSION" ]; then
+            echo "::error::src/sendurl/_version.py says ${actual}, pyproject.toml says ${VERSION}: bump both."
+            exit 1
+          fi
       - run: uv build --no-create-gitignore # dist/ holds only the wheel and sdist
       - name: The build is the version that was checked
         env:

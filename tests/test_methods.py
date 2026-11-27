@@ -12,6 +12,7 @@ import httpx
 import pytest
 import respx
 
+import sendurl
 from sendurl import AsyncSendURL, SendURL
 
 UTC = dt.timezone.utc
@@ -306,7 +307,7 @@ def _check(route: respx.Route, case: Case) -> None:
         assert request.headers["content-type"] == "application/json"
         assert json.loads(request.content) == case.body
     assert request.headers["authorization"].startswith("Bearer snu_")
-    assert request.headers["user-agent"] == "sendurl-python/0.1.0"
+    assert request.headers["user-agent"] == f"sendurl-python/{sendurl.__version__}"
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c.id for c in CASES])
